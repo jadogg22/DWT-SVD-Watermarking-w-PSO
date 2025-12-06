@@ -1,2 +1,4 @@
 output/
-report.log\noutput/
+report.log
+.DS_Store
+.venv/
