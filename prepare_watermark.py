@@ -3,7 +3,7 @@ from skimage import io
 from skimage.color import rgb2gray
 import numpy as np
 
-def prepare_watermark(input_path="A.png", output_path="logo_watermark.png", threshold=0.5):
+def prepare_watermark(input_path="usu.png", output_path="usu_binary_40.png", threshold=0.5):
     """
     Loads an image, converts it to grayscale, binarizes it, and saves it.
     """

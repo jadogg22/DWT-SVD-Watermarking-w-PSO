@@ -250,12 +250,11 @@ def main():
     # Load the pre-processed binary logo to be used as the watermark.
     print("Loading logo watermark for this batch run...")
     try:
-        watermark_orig_loaded = io.imread('logo_watermark.png', as_gray=True)
-        # Resize to a standard 40x40 and ensure it's a binary float64 array. (Changed from 64x64 to 40x40)
-        watermark_orig = transform.resize(watermark_orig_loaded, (40, 40), anti_aliasing=True)
-        watermark_orig = (watermark_orig > np.mean(watermark_orig)).astype(np.float64)
+        watermark_orig_loaded = io.imread('usu_binary_40.png', as_gray=True)
+        # Ensure it's a binary float64 array.
+        watermark_orig = (watermark_orig_loaded > np.mean(watermark_orig_loaded)).astype(np.float64)
     except FileNotFoundError:
-        print("Error: logo_watermark.png not found. Please create it first.")
+        print("Error: usu_binary_40.png not found. Please create it first.")
         return
 
     # Scramble the watermark for embedding.

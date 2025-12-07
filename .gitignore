@@ -2,3 +2,4 @@ output/
 report.log
 .DS_Store
 .venv/
+results.json
