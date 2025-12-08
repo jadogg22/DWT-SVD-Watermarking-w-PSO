@@ -5,7 +5,7 @@ from watermarking import metrics
 
 class TestMetrics(unittest.TestCase):
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up some common data for the tests."""
         self.host_image = np.random.randint(0, 256, (100, 100), dtype=np.uint8).astype(np.float64)
         self.watermarked_image = self.host_image + np.random.randint(-5, 5, (100, 100))
@@ -14,7 +14,7 @@ class TestMetrics(unittest.TestCase):
         self.original_wm = np.random.randint(0, 2, (32, 32)).astype(np.uint8)
         self.max_intensity = 255.0
 
-    def test_perfect_extraction(self):
+    def test_perfect_extraction(self) -> None:
         """
         Test metrics when the extracted watermark is identical to the original.
         """
@@ -29,7 +29,7 @@ class TestMetrics(unittest.TestCase):
         # HD for identical watermarks should be 0.0
         self.assertAlmostEqual(hd_val, 0.0, places=5, msg="HD should be 0.0 for identical watermarks.")
 
-    def test_completely_inverted_extraction(self):
+    def test_completely_inverted_extraction(self) -> None:
         """
         Test metrics when the extracted watermark is the exact inverse of the original.
         """
@@ -44,13 +44,12 @@ class TestMetrics(unittest.TestCase):
         self.assertTrue(np.isfinite(psnr_val), "PSNR should be a finite value for different host images.")
         
         # NCC for perfectly anti-correlated binary watermarks should be -1.0
-        # Note: Binarization inside the function might affect the mean, so we check if it's negative
         self.assertLess(ncc_val, 0, "NCC should be negative for inverted watermarks.")
         
         # HD for a completely inverted watermark should be 1.0
         self.assertAlmostEqual(hd_val, 1.0, places=5, msg="HD should be 1.0 for a completely inverted watermark.")
 
-    def test_half_different_extraction(self):
+    def test_half_different_extraction(self) -> None:
         """
         Test HD when exactly half the watermark is incorrect.
         """
@@ -68,7 +67,7 @@ class TestMetrics(unittest.TestCase):
         # HD should be approximately 0.5
         self.assertAlmostEqual(hd_val, 0.5, places=5, msg="HD should be ~0.5 for a half-different watermark.")
 
-    def test_flat_watermark_ncc(self):
+    def test_flat_watermark_ncc(self) -> None:
         """
         Test NCC calculation when one of the watermarks is a flat image (std dev is zero).
         """
@@ -78,14 +77,30 @@ class TestMetrics(unittest.TestCase):
             self.original_wm, flat_wm, self.host_image, self.watermarked_image, self.max_intensity
         )
         
-        # The function should handle this without division by zero and return 0.0 if not identical
         self.assertAlmostEqual(ncc_val, 0.0, places=5, msg="NCC should be 0.0 when one watermark is flat and not identical.")
 
-        # Test when both are flat and identical
         _, ncc_val, _ = metrics.calculate_metrics(
             flat_wm, flat_wm, self.host_image, self.watermarked_image, self.max_intensity
         )
         self.assertAlmostEqual(ncc_val, 1.0, places=5, msg="NCC should be 1.0 when both watermarks are flat and identical.")
+
+    def test_psnr_increases_with_similarity(self) -> None:
+        """
+        Tests that PSNR increases as the difference between images decreases.
+        """
+        # Image with high noise
+        noisy_image_high = self.host_image + np.random.randint(-20, 20, self.host_image.shape)
+        noisy_image_high = np.clip(noisy_image_high, 0, 255)
+        
+        # Image with low noise
+        noisy_image_low = self.host_image + np.random.randint(-2, 2, self.host_image.shape)
+        noisy_image_low = np.clip(noisy_image_low, 0, 255)
+
+        psnr_high_noise, _, _ = metrics.calculate_metrics(self.original_wm, self.original_wm, self.host_image, noisy_image_high, self.max_intensity)
+        psnr_low_noise, _, _ = metrics.calculate_metrics(self.original_wm, self.original_wm, self.host_image, noisy_image_low, self.max_intensity)
+
+        self.assertGreater(psnr_low_noise, psnr_high_noise, "PSNR for low noise image should be higher than for high noise image.")
+
 
 if __name__ == '__main__':
     unittest.main()

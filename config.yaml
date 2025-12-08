@@ -1,0 +1,25 @@
+# Configuration for the DWT-SVD watermarking project
+
+# -- General Parameters --
+dwt:
+  wavelet: 'haar'
+  level: 2
+
+arnold:
+  iterations: 5
+
+pso:
+  w1: 0.7  # Weight for imperceptibility (PSNR)
+  w2: 0.3  # Weight for robustness (1 - HD)
+
+# -- Image Parameters --
+images:
+  host_resize: [512, 512]
+
+# -- File Paths --
+paths:
+  input_images: 'kodim*.png'
+  watermark: 'usu_binary_40.png'
+  output_dir: 'output'
+  results_json: 'results.json'
+

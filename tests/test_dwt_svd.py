@@ -5,12 +5,12 @@ from watermarking import dwt_svd, metrics
 
 class TestDwtSvd(unittest.TestCase):
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common data for the tests."""
         self.host_image = np.random.randint(0, 256, (256, 256)).astype(np.float64)
         self.watermark = np.random.randint(0, 2, (64, 64)).astype(np.float64)
     
-    def test_embed_extract_consistency(self):
+    def test_embed_extract_consistency(self) -> None:
         """
         Tests if embedding and then extracting a watermark yields a result very close to the original.
         This is an integration test for the module.
@@ -30,7 +30,7 @@ class TestDwtSvd(unittest.TestCase):
         
         # Calculate metrics to check similarity
         # We don't need PSNR here, so we can pass dummy host images
-        _, ncc_val, hd_val = metrics.calculate_metrics(
+        psnr_val, ncc_val, hd_val = metrics.calculate_metrics(
             original_wm=self.watermark,
             extracted_wm=extracted_watermark,
             original_host=self.host_image,
@@ -41,7 +41,7 @@ class TestDwtSvd(unittest.TestCase):
         self.assertGreater(ncc_val, 0.95, "NCC should be very high for a clean extraction.")
         self.assertLess(hd_val, 0.05, "HD should be very low for a clean extraction.")
 
-    def test_zero_alpha_extraction(self):
+    def test_zero_alpha_extraction(self) -> None:
         """
         Tests the behavior of the extraction function when alpha is zero.
         It should not cause a division-by-zero error and should return a blank watermark.

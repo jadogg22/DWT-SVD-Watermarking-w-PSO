@@ -11,7 +11,7 @@ from skimage.morphology import disk
 # a watermarked image to test the robustness of the watermark. Each function
 # takes an image as input and returns a modified, "attacked" version.
 
-def add_gaussian_noise(image, sigma=0.05):
+def add_gaussian_noise(image: np.ndarray, sigma: float = 0.05) -> np.ndarray:
     """
     Simulates noise addition by adding Gaussian noise to the image.
 
@@ -30,7 +30,7 @@ def add_gaussian_noise(image, sigma=0.05):
     noisy_img_255 = (noisy_img_0_1 * 255.0).astype(image.dtype)
     return noisy_img_255
 
-def apply_rotation(image, angle=5):
+def apply_rotation(image: np.ndarray, angle: float = 5) -> np.ndarray:
     """
     Simulates geometric distortion by rotating the image.
 
@@ -49,7 +49,7 @@ def apply_rotation(image, angle=5):
     rotated_image = transform.rotate(image, angle, resize=False, preserve_range=True, mode='constant', cval=0)
     return rotated_image.astype(image.dtype)
 
-def apply_cropping(image, crop_fraction=0.25):
+def apply_cropping(image: np.ndarray, crop_fraction: float = 0.25) -> np.ndarray:
     """
     Simulates data loss by cropping the image.
 
@@ -67,20 +67,29 @@ def apply_cropping(image, crop_fraction=0.25):
     attacked_image = image.copy()
     h, w = image.shape
     
-    # Calculate the height and width of the central block to remove.
+    # Calculate the height and width of the block to remove.
     ch, cw = int(h * crop_fraction), int(w * crop_fraction)
     
-    # Calculate the start and end coordinates for the central block.
-    start_h = h // 2 - ch // 2
+    # Generate random start coordinates for the crop area.
+    # This ensures that each call to the function is non-deterministic.
+    if h - ch > 0:
+        start_h = np.random.randint(0, h - ch)
+    else:
+        start_h = 0
+
+    if w - cw > 0:
+        start_w = np.random.randint(0, w - cw)
+    else:
+        start_w = 0
+
     end_h = start_h + ch
-    start_w = w // 2 - cw // 2
     end_w = start_w + cw
     
-    # Set the central area to 0 (black).
+    # Set the randomly selected area to 0 (black).
     attacked_image[start_h:end_h, start_w:end_w] = 0
     return attacked_image
 
-def apply_jpeg_compression(image, quality=50):
+def apply_jpeg_compression(image: np.ndarray, quality: int = 50) -> np.ndarray:
     """
     Simulates a common lossy compression attack by applying JPEG compression.
 
@@ -110,7 +119,7 @@ def apply_jpeg_compression(image, quality=50):
     
     return jpeg_image_np
 
-def apply_median_filter(image, disk_size=3):
+def apply_median_filter(image: np.ndarray, disk_size: int = 3) -> np.ndarray:
     """
     Applies a median filter, a common non-linear noise reduction technique.
 
@@ -130,7 +139,7 @@ def apply_median_filter(image, disk_size=3):
     filtered_image = median(image_uint8, disk(disk_size))
     return filtered_image.astype(image.dtype)
 
-def apply_salt_pepper_noise(image, amount=0.05):
+def apply_salt_pepper_noise(image: np.ndarray, amount: float = 0.05) -> np.ndarray:
     """
     Simulates data corruption by adding salt and pepper noise.
 
@@ -149,7 +158,7 @@ def apply_salt_pepper_noise(image, amount=0.05):
     noisy_img_255 = (noisy_img_0_1 * 255.0).astype(image.dtype)
     return noisy_img_255
 
-def apply_resize(image, target_size=(256, 256)):
+def apply_resize(image: np.ndarray, target_size: tuple = (256, 256)) -> np.ndarray:
     """
     Resizes the image to a smaller target size and then resizes it back to its original size.
     This simulates interpolation attacks.

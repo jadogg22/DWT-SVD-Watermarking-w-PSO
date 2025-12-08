@@ -8,7 +8,7 @@ import numpy as np
 # watermark's information is distributed across the entire image.
 # Reference: https://en.wikipedia.org/wiki/Arnold%27s_cat_map
 
-def arnold_transform(img, iterations):
+def arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     """
     Applies the Arnold Cat Map to a square image to scramble its pixels.
 
@@ -45,7 +45,7 @@ def arnold_transform(img, iterations):
     
     return scrambled_img
 
-def inverse_arnold_transform(img, iterations):
+def inverse_arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     """
     Applies the inverse Arnold Cat Map to a square image to unscramble it.
 

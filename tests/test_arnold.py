@@ -5,7 +5,7 @@ from watermarking import arnold
 
 class TestArnoldTransform(unittest.TestCase):
 
-    def test_reversibility_square(self):
+    def test_reversibility_square(self) -> None:
         """
         Tests if applying the transform and then its inverse returns the original square image.
         """
@@ -21,7 +21,7 @@ class TestArnoldTransform(unittest.TestCase):
         np.testing.assert_array_equal(original_image, unscrambled,
                                       "Inverse Arnold transform did not perfectly restore the original square image.")
 
-    def test_reversibility_nonsquare(self):
+    def test_reversibility_nonsquare(self) -> None:
         """
         Tests if the transforms handle non-square images gracefully and maintain reversibility.
         The function should crop the image to the largest possible square.
@@ -43,7 +43,7 @@ class TestArnoldTransform(unittest.TestCase):
         np.testing.assert_array_equal(cropped_original, unscrambled,
                                       "Inverse Arnold transform did not perfectly restore the cropped non-square image.")
 
-    def test_identity_zero_iterations(self):
+    def test_identity_zero_iterations(self) -> None:
         """
         Tests if applying the transform with zero iterations returns the original image.
         """

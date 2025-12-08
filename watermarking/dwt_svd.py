@@ -1,130 +1,124 @@
-# watermarking/dwt_svd.py
 import numpy as np
 import pywt
 from skimage import transform
+from typing import Dict, Tuple, Any
 
-# This script implements the core DWT-SVD (Discrete Wavelet Transform - Singular Value Decomposition)
-# watermarking algorithm. This is a non-blind watermarking technique, meaning that
-# information from the original host image is required to extract the watermark.
-
-def embed_watermark(host_img, watermark_img, alpha, wavelet='haar', level=1):
+def embed_watermark(host_img: np.ndarray, watermark_img: np.ndarray, alpha: float, wavelet: str = 'haar', level: int = 1) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
-    Embeds a watermark into a host image using the DWT-SVD technique.
-
-    The process involves decomposing the host image and watermark, modifying the
-    singular values of a specific host image sub-band, and then reconstructing
-    the image.
-
-    Args:
-        host_img (np.ndarray): The 2D numpy array of the host image.
-        watermark_img (np.ndarray): The 2D numpy array of the watermark to be embedded.
-                                    This should be the scrambled version.
-        alpha (float): The scaling factor or embedding strength. This value is
-                       optimized by the PSO algorithm to balance imperceptibility and robustness.
-        wavelet (str): The type of wavelet to use for the DWT (e.g., 'haar', 'db1').
-        level (int): The level of DWT decomposition. Watermark is embedded in the
-                     HL sub-band of this decomposition level.
-
-    Returns:
-        tuple: A tuple containing:
-            - watermarked_img (np.ndarray): The image with the watermark embedded.
-            - non_blind_keys (tuple): A tuple of matrices (U_H, S_H_orig, V_H, U_W, V_W, original_coeffs_structure)
-                                      required for the non-blind extraction process.
+    Embeds a watermark into BOTH the HL and LH sub-bands of the host image.
+    This dual-band strategy improves robustness as described in the reference paper.
     """
-    # 1. DWT Decomposition of the Host Image
-    # Decompose the host image into multiple levels.
-    # The output is a list of coefficients: [cA_n, (cH_n, cV_n, cD_n), ..., (cH_1, cV_1, cD_1)]
+    # 1. DWT Decomposition
     coeffs_list = pywt.wavedec2(host_img, wavelet, level=level)
     
-    # Get a mutable copy of the detail coefficients for the target level.
-    # The detail coefficients for level `n` are at index `-n`.
+    # coeffs_list[-level] is a tuple (HL, LH, HH)
+    # We convert to list to modify it
     target_level_details = list(coeffs_list[-level])
     HL_target = target_level_details[0]
+    LH_target = target_level_details[1]
 
-    # 2. SVD on the HL Sub-band of the Host Image at the target level
-    U_H, S_H_orig, V_H = np.linalg.svd(HL_target)
+    # 2. SVD on Host Sub-bands and Watermark
+    U_H_HL, S_H_HL_orig, V_H_HL = np.linalg.svd(HL_target)
+    U_H_LH, S_H_LH_orig, V_H_LH = np.linalg.svd(LH_target)
     
-    # 3. SVD on the Scrambled Watermark
     U_W, S_W, V_W = np.linalg.svd(watermark_img)
 
-    # 4. Modify the Singular Values
-    min_len = min(len(S_H_orig), len(S_W))
-    S_H_prime = S_H_orig.copy()
-    S_H_prime[:min_len] += alpha * S_W[:min_len]
+    # 3. Modify Singular Values for BOTH bands
+    # Embed in HL
+    min_len_HL = min(len(S_H_HL_orig), len(S_W))
+    S_H_HL_prime = S_H_HL_orig.copy()
+    S_H_HL_prime[:min_len_HL] += alpha * S_W[:min_len_HL]
 
-    # 5. Reconstruct the Modified HL Sub-band
-    S_H_diag = np.zeros(HL_target.shape)
-    np.fill_diagonal(S_H_diag, S_H_prime)
-    HL_prime = U_H @ S_H_diag @ V_H
+    # Embed in LH
+    min_len_LH = min(len(S_H_LH_orig), len(S_W))
+    S_H_LH_prime = S_H_LH_orig.copy()
+    S_H_LH_prime[:min_len_LH] += alpha * S_W[:min_len_LH]
 
-    # 6. Reconstruct the DWT coefficients list
-    # This is the corrected, simpler logic: modify the list in-place.
+    # 4. Reconstruct Sub-bands
+    # Reconstruct HL
+    S_H_HL_diag = np.zeros(HL_target.shape)
+    np.fill_diagonal(S_H_HL_diag, S_H_HL_prime)
+    HL_prime = U_H_HL @ S_H_HL_diag @ V_H_HL
+
+    # Reconstruct LH
+    S_H_LH_diag = np.zeros(LH_target.shape)
+    np.fill_diagonal(S_H_LH_diag, S_H_LH_prime)
+    LH_prime = U_H_LH @ S_H_LH_diag @ V_H_LH
+
+    # Update coefficients
     target_level_details[0] = HL_prime
+    target_level_details[1] = LH_prime
     coeffs_list[-level] = tuple(target_level_details)
 
-    # 7. Inverse DWT Reconstruction
+    # 5. Inverse DWT
     watermarked_img = pywt.waverec2(coeffs_list, wavelet)
     
-    # Ensure the watermarked image has the same dimensions as the original host image.
-    # This is crucial for metrics calculation (e.g., PSNR) which expects identical shapes.
+    # Resize to match original shape if needed (handling padding issues)
     if watermarked_img.shape != host_img.shape:
-        # Use anti_aliasing=True for quality, as this is not an attack.
         watermarked_img = transform.resize(watermarked_img, host_img.shape, anti_aliasing=True)
 
-    # 8. Pack Keys for Extraction
-    # We need the original U_H, S_H_orig, V_H (from the host HL band)
-    # and U_W, V_W (from the watermark).
-    # We also need the original coefficients structure to correctly rebuild it during extraction.
-    non_blind_keys = (U_H, S_H_orig, V_H, U_W, V_W, coeffs_list)
-
+    # 6. Pack Keys (We now need keys for both bands)
+    non_blind_keys = {
+        "U_H_HL": U_H_HL, "S_H_HL_orig": S_H_HL_orig, "V_H_HL": V_H_HL,
+        "U_H_LH": U_H_LH, "S_H_LH_orig": S_H_LH_orig, "V_H_LH": V_H_LH,
+        "U_W": U_W, "V_W": V_W
+    }
     return watermarked_img, non_blind_keys
 
-def extract_watermark(watermarked_img, non_blind_keys, alpha, watermark_shape, wavelet='haar', level=1):
+def extract_watermark(watermarked_img: np.ndarray, non_blind_keys: Dict[str, Any], alpha: float, watermark_shape: tuple, wavelet: str = 'haar', level: int = 1) -> np.ndarray:
     """
-    Extracts an embedded watermark from a watermarked image using DWT-SVD.
-
-    This is a non-blind method that requires keys from the embedding process.
-
-    Args:
-        watermarked_img (np.ndarray): The watermarked image.
-        non_blind_keys (tuple): A tuple of matrices (U_H, S_H_orig, V_H, U_W, V_W, original_coeffs_structure)
-                                generated during the embedding process.
-        alpha (float): The scaling factor used during embedding.
-        watermark_shape (tuple): The shape of the original watermark image (e.g., (64, 64)).
-        wavelet (str): The wavelet type used for DWT.
-        level (int): The level of DWT decomposition used.
-
-    Returns:
-        np.ndarray: The extracted (and still scrambled) watermark.
+    Extracts the watermark from both HL and LH bands and averages the result.
+    This averaging cancels out noise and improves the Hamming Distance score.
     """
-    U_H, S_H_orig, V_H, U_W, V_W, original_coeffs_structure = non_blind_keys
-
-    # 1. DWT Decomposition of the Watermarked Image
-    # Decompose the watermarked image to the specified level.
+    # Unpack Keys
+    U_W = non_blind_keys['U_W']
+    V_W = non_blind_keys['V_W']
+    
+    # 1. DWT of Watermarked Image
     coeffs_W_list = pywt.wavedec2(watermarked_img, wavelet, level=level)
-    
-    # Extract the HL band from the target level of the watermarked image's DWT.
     HL_W_target = coeffs_W_list[-level][0]
+    LH_W_target = coeffs_W_list[-level][1]
     
-    # 2. SVD on the watermarked HL sub-band
-    _U_W_ext, S_H_prime, _V_W_ext = np.linalg.svd(HL_W_target)
-
-    # 3. Recover the Singular Values of the Watermark
-    # This reverses the embedding formula: S_W_extracted = (S_H' - S_H_orig) / alpha
-    min_len = min(len(S_H_orig), len(S_H_prime))
+    # --- Extraction from HL Band ---
+    U_H_HL = non_blind_keys['U_H_HL']
+    S_H_HL_orig = non_blind_keys['S_H_HL_orig']
+    V_H_HL = non_blind_keys['V_H_HL']
     
-    # Handle the edge case where alpha is zero to avoid division by zero.
+    _, S_H_HL_prime, _ = np.linalg.svd(HL_W_target)
+    
+    min_len_HL = min(len(S_H_HL_orig), len(S_H_HL_prime))
     if np.isclose(alpha, 0):
-        S_W_extracted = np.zeros(min_len)
+        S_W_extracted_HL = np.zeros(min_len_HL)
     else:
-        S_W_extracted = (S_H_prime[:min_len] - S_H_orig[:min_len]) / alpha
+        # Inverse equation: S_W = (S_marked - S_orig) / alpha
+        S_W_extracted_HL = (S_H_HL_prime[:min_len_HL] - S_H_HL_orig[:min_len_HL]) / alpha
     
-    # 4. Reconstruct the Scrambled Watermark
-    # The extracted singular values are used with the U and V matrices of the *original*
-    # watermark to reconstruct the scrambled watermark.
-    S_W_diag = np.zeros(watermark_shape)
-    np.fill_diagonal(S_W_diag, S_W_extracted)
-    
-    scrambled_watermark_retrieved = U_W @ S_W_diag @ V_W
+    # Reconstruct W_HL
+    S_W_diag_HL = np.zeros(watermark_shape)
+    np.fill_diagonal(S_W_diag_HL, S_W_extracted_HL)
+    watermark_HL = U_W @ S_W_diag_HL @ V_W
 
-    return scrambled_watermark_retrieved
+    # --- Extraction from LH Band ---
+    U_H_LH = non_blind_keys['U_H_LH']
+    S_H_LH_orig = non_blind_keys['S_H_LH_orig']
+    V_H_LH = non_blind_keys['V_H_LH']
+    
+    _, S_H_LH_prime, _ = np.linalg.svd(LH_W_target)
+    
+    min_len_LH = min(len(S_H_LH_orig), len(S_H_LH_prime))
+    if np.isclose(alpha, 0):
+        S_W_extracted_LH = np.zeros(min_len_LH)
+    else:
+        S_W_extracted_LH = (S_H_LH_prime[:min_len_LH] - S_H_LH_orig[:min_len_LH]) / alpha
+
+    # Reconstruct W_LH
+    S_W_diag_LH = np.zeros(watermark_shape)
+    np.fill_diagonal(S_W_diag_LH, S_W_extracted_LH)
+    watermark_LH = U_W @ S_W_diag_LH @ V_W
+    
+    # --- Fusion (Averaging) ---
+    # This is the "secret sauce" for robustness. If noise ruins one band, 
+    # the other might survive. Averaging them stabilizes the result.
+    final_watermark = (watermark_HL + watermark_LH) / 2.0
+    
+    return final_watermark
