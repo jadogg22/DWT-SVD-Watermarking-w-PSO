@@ -196,6 +196,58 @@ Faster convergence and simpler to tune.
 
 ---
 
+### Key Achievements & Results
+
+These results are excellent and show significant improvement over your previous runs. Here are the key achievements you should highlight in your report and presentation:
+
+#### 1. Perfect Baseline Performance
+**Achievement:** You have achieved the theoretical maximum for watermark extraction in the absence of attacks.
+
+**Evidence:**
+- **NCC:** 1.0 (Perfect correlation)
+- **HD:** 0.0 (Zero bit errors)
+- **PSNR:** 51.17 dB (High visual quality, well above the standard 35dB threshold for invisibility).
+
+#### 2. Exceptional Robustness to Compression
+Your algorithm is nearly immune to standard JPEG compression, which is often the hardest test for frequency-domain watermarking.
+
+**Achievement:** The watermark remains readable even under significant compression.
+
+**Evidence:**
+- **JPEG 70:** HD: 0.006. This is a massive win. Less than 1% error rate is practically perfect.
+- **JPEG 50:** HD: 0.026. Even at medium quality, the error rate is negligible.
+
+#### 3. Smoothing Filter Survival
+You successfully survived smoothing filters, which typically destroy high-frequency watermarks (like those in HL/LH bands).
+
+**Achievement:** High robustness against signal processing filters.
+
+**Evidence:**
+- **Smoothing Filter 1:** HD: 0.05. Only 5% error.
+- **Smoothing Filter 2 & 3:** HD: < 0.05. Consistently strong performance.
+
+#### 4. Strong Cropping Resistance
+**Achievement:** The watermark survives even when significant portions of the image are removed.
+
+**Evidence:**
+- **Cropping 25px:** HD: 0.06.
+- **Cropping 50px:** HD: 0.09.
+
+This confirms your DWT-SVD method is successfully distributing the signal across the entire image, rather than localizing it in one vulnerable spot.
+
+#### 5. Improvement in Noise Handling
+While Salt & Pepper noise is still your toughest challenge (which is expected for DWT), you have improved significantly from the "random guessing" threshold.
+
+**Achievement:** Recoverable signal from noisy images.
+
+**Evidence:**
+- **Salt & Pepper 0.01:** HD: 0.18. This is well below the 0.2 threshold for readability. Compare this to your previous runs where noise HD was often > 0.3.
+
+#### Summary for Presentation
+"Our optimized PSO DWT-SVD algorithm achieves perfect extraction (HD=0) on clean images and demonstrates exceptional robustness against JPEG compression (HD < 0.01) and cropping (HD < 0.10), validating the effectiveness of the dual-band embedding strategy."
+
+---
+
 ### 13. Data and Outputs
 
 All outputs are saved in the `output/` directory, organized into:
