@@ -61,6 +61,16 @@ def add_image_log_handler(image_path: str, output_dir: str) -> logging.Logger:
 def _evaluate_and_log_results(watermark_orig: np.ndarray, extracted_final: np.ndarray, host_image: np.ndarray, watermarked_image_clipped: np.ndarray, constants: Dict[str, Any], best_alpha: float, image_filename_base: str, attack_name: str, output_dir: str, logger: logging.Logger, attacked_image: Optional[np.ndarray] = None) -> AttackResult:
     """
     Calculates metrics, logs results, and saves images into ORGANIZED subfolders.
+
+    the extracted_final is the final watermark after inverse Arnold transform.
+    1. Calculates PSNR, NCC, HD.
+    2. Logs results to the provided logger.
+    3. Saves images into structured subfolders:
+         - setup_images/: Host and Original Watermark
+            - watermarked_images/: Clean Watermarked Image
+            - attacked_images/: Attacked Images
+            - extracted_watermarks/: Extracted Watermarks
+    4. Returns an AttackResult dataclass instance.
     """
     # 1. Calculate Metrics (PSNR, NCC, HD)
     psnr_val, ncc_val, hd_val = metrics.calculate_metrics(
@@ -119,6 +129,8 @@ def _evaluate_and_log_results(watermark_orig: np.ndarray, extracted_final: np.nd
 def process_image(img_path: str, watermark_orig: np.ndarray, scrambled_wm: np.ndarray, constants: Dict[str, Any], output_dir: str, attacks_to_apply: Dict[str, Tuple[Callable, Dict[str, Any]]], logger: logging.Logger, skip_pso: bool = False) -> Dict[str, AttackResult]:
     """
     Runs the pipeline for a single image: PSO -> Embed -> Extract -> Attacks.
+
+    Returns a dictionary of AttackResult objects keyed by attack name.
     """
     image_filename = os.path.basename(img_path)
     logger.info(f"--- Processing Image: {image_filename} ---")

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 from skimage.metrics import peak_signal_noise_ratio as psnr
 
-from watermarking import attacks
+from watermarking import attacks, dwt_svd, metrics
 
 from typing import Callable, Any
 
@@ -12,6 +12,7 @@ class TestAttacks(unittest.TestCase):
     def setUp(self) -> None:
         """Set up a standard image to be used for all attack tests."""
         self.original_image = np.random.randint(0, 256, (256, 256)).astype(np.float64)
+        self.watermark = np.random.randint(0, 2, (64, 64)).astype(np.float64)
         self.max_intensity = 255.0
 
     def _test_attack(self, attack_func: Callable, attack_name: str, **params: Any) -> None:
@@ -47,9 +48,38 @@ class TestAttacks(unittest.TestCase):
         self._test_attack(attacks.apply_rotation, "Rotation", angle=5)
         self._test_attack(attacks.apply_cropping, "Cropping", crop_fraction=0.25)
         self._test_attack(attacks.apply_jpeg_compression, "JPEG Compression", quality=50)
-        self._test_attack(attacks.apply_median_filter, "Median Filter", disk_size=1)
+        self._test_attack(attacks.apply_smoothing_filter, "Smoothing Filter", sigma=0.5)
         self._test_attack(attacks.apply_resize, "Resize", target_size=(128, 128))
         self._test_attack(attacks.apply_salt_pepper_noise, "Salt & Pepper", amount=0.05)
+
+    def test_smoothing_filter_inversion(self) -> None:
+        """
+        Tests if the smoothing filter attack inverts the watermark.
+        """
+        # Embed a watermark
+        watermarked_image, keys = dwt_svd.embed_watermark(
+            self.original_image, self.watermark, alpha=2.5
+        )
+
+        # Apply the smoothing filter attack
+        attacked_image = attacks.apply_smoothing_filter(watermarked_image, sigma=0.5)
+
+        # Extract the watermark
+        extracted_watermark = dwt_svd.extract_watermark(
+            attacked_image, keys, alpha=2.5, watermark_shape=self.watermark.shape
+        )
+
+        # Calculate metrics
+        _, ncc_val, hd_val = metrics.calculate_metrics(
+            original_wm=self.watermark,
+            extracted_wm=extracted_watermark,
+            original_host=self.original_image,
+            watermarked_host=attacked_image
+        )
+
+        # Assert that the watermark is not inverted
+        self.assertGreater(ncc_val, 0, "NCC should be positive, indicating no inversion.")
+        self.assertLess(hd_val, 0.5, "HD should be less than 0.5, indicating no inversion.")
 
 if __name__ == '__main__':
     # This allows running the tests directly from the file

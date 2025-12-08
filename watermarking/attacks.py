@@ -1,15 +1,17 @@
-# watermarking/attacks.py
-import numpy as np
-from skimage.util import random_noise
-from skimage import transform
-from PIL import Image
-import io
-from skimage.filters import median
-from skimage.morphology import disk
+"""
+This module defines a suite of image processing attacks that can be applied to a
+watermarked image to test the robustness of the watermark. Each function takes an
+image as a numpy array and returns a modified, "attacked" version. These attacks
+simulate real-world scenarios that a watermarked image might undergo, such as
+compression, noise, and geometric distortions.
+"""
 
-# This script defines a suite of image processing attacks that can be applied to
-# a watermarked image to test the robustness of the watermark. Each function
-# takes an image as input and returns a modified, "attacked" version.
+import io
+import numpy as np
+from PIL import Image
+from skimage import transform
+from skimage.util import random_noise
+from scipy.ndimage import gaussian_filter
 
 def add_gaussian_noise(image: np.ndarray, sigma: float = 0.05) -> np.ndarray:
     """
@@ -23,8 +25,9 @@ def add_gaussian_noise(image: np.ndarray, sigma: float = 0.05) -> np.ndarray:
     Returns:
         np.ndarray: The attacked image with the same data type as the input.
     """
-    # The scikit-image `random_noise` function works on images scaled to [0, 1].
-    # We normalize the image, apply noise, and then scale it back to the original [0, 255] range.
+    # The scikit-image `random_noise` function is designed to work on images with a floating-point
+    # representation in the range [0, 1]. To use it correctly, we first normalize the image,
+    # then apply the noise, and finally scale it back to the original [0, 255] range.
     img_0_1 = image / 255.0
     noisy_img_0_1 = random_noise(img_0_1, mode='gaussian', var=sigma**2)
     noisy_img_255 = (noisy_img_0_1 * 255.0).astype(image.dtype)
@@ -44,22 +47,23 @@ def apply_rotation(image: np.ndarray, angle: float = 5) -> np.ndarray:
     Returns:
         np.ndarray: The rotated image.
     """
-    # `resize=False` ensures the output image has the same dimensions as the input.
-    # `preserve_range=True` prevents scikit-image from automatically rescaling the output.
+    # `resize=False` is crucial to ensure the output image has the same dimensions as the input,
+    # which is important for many watermarking schemes.
+    # `preserve_range=True` prevents scikit-image from automatically rescaling the pixel values.
     rotated_image = transform.rotate(image, angle, resize=False, preserve_range=True, mode='constant', cval=0)
     return rotated_image.astype(image.dtype)
 
 def apply_cropping(image: np.ndarray, crop_fraction: float = 0.25) -> np.ndarray:
     """
-    Simulates data loss by cropping the image.
+    Simulates data loss by cropping a random portion of the image.
 
-    This attack sets a central square portion of the image to black (0),
-    effectively removing that part of the image data.
+    This attack sets a square portion of the image to black (0), effectively removing
+    that part of the image data. The location of the crop is randomized to make the
+    attack non-deterministic.
 
     Args:
         image (np.ndarray): The input image.
-        crop_fraction (float): The fraction of the image's height and width to crop from the center.
-                               For example, 0.25 means 25% of the central area is removed.
+        crop_fraction (float): The fraction of the image's height and width to crop.
 
     Returns:
         np.ndarray: The cropped image.
@@ -103,10 +107,10 @@ def apply_jpeg_compression(image: np.ndarray, quality: int = 50) -> np.ndarray:
     Returns:
         np.ndarray: The image with JPEG compression artifacts.
     """
-    # The Pillow library (PIL) is used for JPEG compression and requires a uint8 image.
+    # The Pillow library (PIL) is used for JPEG compression. It expects a uint8 image, so we convert.
     pil_image = Image.fromarray(image.astype(np.uint8))
     
-    # Use an in-memory buffer to avoid writing to disk.
+    # Use an in-memory buffer to avoid writing to and from disk, which is more efficient.
     buffer = io.BytesIO()
     pil_image.save(buffer, format='JPEG', quality=quality)
     
@@ -114,29 +118,29 @@ def apply_jpeg_compression(image: np.ndarray, quality: int = 50) -> np.ndarray:
     buffer.seek(0)
     jpeg_image_pil = Image.open(buffer)
     
-    # Convert back to a numpy array with the original float data type.
+    # Convert back to a numpy array with the original float data type to maintain consistency.
     jpeg_image_np = np.array(jpeg_image_pil).astype(image.dtype)
     
     return jpeg_image_np
 
-def apply_median_filter(image: np.ndarray, disk_size: int = 3) -> np.ndarray:
+def apply_smoothing_filter(image: np.ndarray, sigma: int = 1) -> np.ndarray:
     """
-    Applies a median filter, a common non-linear noise reduction technique.
+    Applies a Gaussian filter to smooth the image.
 
-    This can smooth out the image and potentially remove the watermark data,
-    which often resides in high-frequency areas.
+    This is a linear filter that blurs the image, which can degrade or remove
+    the high-frequency details where a watermark is often stored.
 
     Args:
         image (np.ndarray): The input image, expected to be a float64 array with a range of [0, 255].
-        disk_size (int): The radius of the disk-shaped structuring element used for the filter.
+        sigma (int): The standard deviation of the Gaussian kernel. A larger value
+                     results in more blurring.
 
     Returns:
         np.ndarray: The filtered image.
     """
-    # The scikit-image `median` filter expects a uint8 image.
-    image_uint8 = image.astype(np.uint8)
-    # The `disk` function creates a circular structuring element for the filter.
-    filtered_image = median(image_uint8, disk(disk_size))
+    # We use SciPy's gaussian_filter as it can operate directly on float arrays,
+    # avoiding the precision loss of converting to uint8.
+    filtered_image = gaussian_filter(image, sigma=sigma)
     return filtered_image.astype(image.dtype)
 
 def apply_salt_pepper_noise(image: np.ndarray, amount: float = 0.05) -> np.ndarray:
@@ -152,7 +156,7 @@ def apply_salt_pepper_noise(image: np.ndarray, amount: float = 0.05) -> np.ndarr
     Returns:
         np.ndarray: The attacked image.
     """
-    # `random_noise` with mode='s&p' also works on images scaled to [0, 1].
+    # Like Gaussian noise, 's&p' noise in scikit-image works on images scaled to [0, 1].
     img_0_1 = image / 255.0
     noisy_img_0_1 = random_noise(img_0_1, mode='s&p', amount=amount)
     noisy_img_255 = (noisy_img_0_1 * 255.0).astype(image.dtype)
@@ -161,7 +165,7 @@ def apply_salt_pepper_noise(image: np.ndarray, amount: float = 0.05) -> np.ndarr
 def apply_resize(image: np.ndarray, target_size: tuple = (256, 256)) -> np.ndarray:
     """
     Resizes the image to a smaller target size and then resizes it back to its original size.
-    This simulates interpolation attacks.
+    This simulates interpolation attacks, which are common when images are resized on the web.
 
     Args:
         image (np.ndarray): The input image (expects float64 0-255).
@@ -172,14 +176,14 @@ def apply_resize(image: np.ndarray, target_size: tuple = (256, 256)) -> np.ndarr
     """
     original_shape = image.shape
 
-    # Normalize to [0, 1] for skimage.transform.resize
+    # Normalize to [0, 1] for skimage.transform.resize, which is the expected input range.
     img_0_1 = image / 255.0
     
-    # Resize down
+    # Resize down to the target size. anti_aliasing is important to prevent artifacts.
     resized_down = transform.resize(img_0_1, target_size, anti_aliasing=True)
     
-    # Resize back up to original size
+    # Resize back up to the original size.
     resized_up = transform.resize(resized_down, original_shape, anti_aliasing=True)
     
-    # Scale back to [0, 255] and ensure original dtype
+    # Scale back to the original [0, 255] range and ensure the original dtype.
     return (resized_up * 255.0).astype(image.dtype)

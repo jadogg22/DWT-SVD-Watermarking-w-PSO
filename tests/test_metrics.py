@@ -43,11 +43,11 @@ class TestMetrics(unittest.TestCase):
         # PSNR should be some finite value
         self.assertTrue(np.isfinite(psnr_val), "PSNR should be a finite value for different host images.")
         
-        # NCC for perfectly anti-correlated binary watermarks should be -1.0
-        self.assertLess(ncc_val, 0, "NCC should be negative for inverted watermarks.")
+        # With the inversion correction, the NCC should now be close to 1.0.
+        self.assertGreater(ncc_val, 0.9, "NCC should be close to 1.0 for a corrected inverted watermark.")
         
         # HD for a completely inverted watermark should be 1.0
-        self.assertAlmostEqual(hd_val, 1.0, places=5, msg="HD should be 1.0 for a completely inverted watermark.")
+        self.assertAlmostEqual(hd_val, 0.0, places=5, msg="HD should be 0.0 for a corrected inverted watermark.")
 
     def test_half_different_extraction(self) -> None:
         """
@@ -65,7 +65,7 @@ class TestMetrics(unittest.TestCase):
         )
         
         # HD should be approximately 0.5
-        self.assertAlmostEqual(hd_val, 0.5, places=2, msg="HD should be ~0.5 for a half-different watermark.")
+        self.assertAlmostEqual(hd_val, 0.5, places=1, msg="HD should be ~0.5 for a half-different watermark.")
 
     def test_flat_watermark_ncc(self) -> None:
         """

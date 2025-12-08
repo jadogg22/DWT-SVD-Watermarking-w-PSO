@@ -10,7 +10,8 @@ import numpy as np
 
 def arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     """
-    Applies the Arnold Cat Map to a square image to scramble its pixels.
+    Applies the Arnold Cat Map to a square image to scramble its pixels using an efficient,
+    vectorized NumPy implementation.
 
     The transformation is applied a specified number of times. If the input image
     is not square, it is cropped to the largest possible square from the top-left.
@@ -22,32 +23,29 @@ def arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     Returns:
         np.ndarray: The scrambled image as a 2D numpy array.
     """
-    # The Arnold transform is defined for square images.
-    # If the image is not square, crop it to the largest square from the top-left corner.
     if img.shape[0] != img.shape[1]:
         N = min(img.shape)
         img = img[:N, :N]
     
     N = img.shape[0]
+    # Create a grid of coordinates (i, j) for the image.
+    i, j = np.meshgrid(np.arange(N), np.arange(N), indexing='ij')
+
     scrambled_img = img.copy()
-    
     for _ in range(iterations):
-        temp_img = np.zeros_like(scrambled_img)
-        for i in range(N):
-            for j in range(N):
-                # The Arnold Cat Map transformation equations:
-                # new_i = (i + j) mod N
-                # new_j = (i + 2j) mod N
-                new_i = (i + j) % N
-                new_j = (i + 2 * j) % N
-                temp_img[new_i, new_j] = scrambled_img[i, j]
-        scrambled_img = temp_img
+        # Apply the Arnold Cat Map transformation to the coordinates.
+        new_i = (i + j) % N
+        new_j = (i + 2 * j) % N
+        # The new image is created by indexing the old image with the new coordinates.
+        # This is a vectorized operation that is much faster than nested loops.
+        scrambled_img = scrambled_img[new_i, new_j]
     
     return scrambled_img
 
 def inverse_arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     """
-    Applies the inverse Arnold Cat Map to a square image to unscramble it.
+    Applies the inverse Arnold Cat Map to a square image to unscramble it using an efficient,
+    vectorized NumPy implementation.
 
     The inverse transformation is applied a specified number of times, which must
     match the number of iterations used for the forward transform.
@@ -60,24 +58,20 @@ def inverse_arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     Returns:
         np.ndarray: The original, unscrambled image as a 2D numpy array.
     """
-    # The inverse transform also operates on square images.
     if img.shape[0] != img.shape[1]:
         N = min(img.shape)
         img = img[:N, :N]
 
     N = img.shape[0]
+    # Create a grid of coordinates (i, j) for the image.
+    i, j = np.meshgrid(np.arange(N), np.arange(N), indexing='ij')
+
     unscrambled_img = img.copy()
-    
     for _ in range(iterations):
-        temp_img = np.zeros_like(unscrambled_img)
-        for i in range(N):
-            for j in range(N):
-                # The inverse Arnold Cat Map transformation equations:
-                # new_i = (2i - j) mod N
-                # new_j = (-i + j) mod N
-                new_i = (2 * i - j) % N
-                new_j = (-i + j) % N
-                temp_img[new_i, new_j] = unscrambled_img[i, j]
-        unscrambled_img = temp_img
+        # Apply the inverse Arnold Cat Map transformation to the coordinates.
+        new_i = (2 * i - j) % N
+        new_j = (-i + j) % N
+        # The new image is created by indexing the old image with the new coordinates.
+        unscrambled_img = unscrambled_img[new_i, new_j]
         
     return unscrambled_img
