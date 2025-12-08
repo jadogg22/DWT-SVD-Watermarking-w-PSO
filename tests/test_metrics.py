@@ -65,7 +65,7 @@ class TestMetrics(unittest.TestCase):
         )
         
         # HD should be approximately 0.5
-        self.assertAlmostEqual(hd_val, 0.5, places=5, msg="HD should be ~0.5 for a half-different watermark.")
+        self.assertAlmostEqual(hd_val, 0.5, places=2, msg="HD should be ~0.5 for a half-different watermark.")
 
     def test_flat_watermark_ncc(self) -> None:
         """

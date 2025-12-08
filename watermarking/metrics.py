@@ -4,16 +4,17 @@ from scipy.ndimage import median_filter
 
 def calculate_metrics(original_wm: np.ndarray, extracted_wm: np.ndarray, original_host: np.ndarray, watermarked_host: np.ndarray, max_intensity_value: float = 255.0):
     
-    # --- 1. CLEANUP STEP (The Magic Eraser) ---
-    # Apply a median filter to the raw float data to remove salt-and-pepper noise
-    # size=3 means a 3x3 window. This kills single-pixel dots.
-    cleaned_wm = median_filter(extracted_wm, size=3)
+    # Apply a median filter to both the original and extracted watermarks to ensure consistent processing.
+    cleaned_extracted_wm = median_filter(extracted_wm, size=3)
+    cleaned_original_wm = median_filter(original_wm, size=3)
     
     # --- 2. Binarization ---
-    # Now threshold the CLEANED image
-    threshold = np.mean(cleaned_wm)
-    extracted_binary = (cleaned_wm > threshold).astype(np.uint8)
-    original_binary = (original_wm > 0.5).astype(np.uint8)
+    # Now threshold the CLEANED images
+    threshold_extracted = np.mean(cleaned_extracted_wm)
+    extracted_binary = (cleaned_extracted_wm > threshold_extracted).astype(np.uint8)
+
+    threshold_original = np.mean(cleaned_original_wm)
+    original_binary = (cleaned_original_wm > threshold_original).astype(np.uint8)
 
     # --- 3. Robustness (NCC & HD) ---
     # HD (Hamming Distance)
