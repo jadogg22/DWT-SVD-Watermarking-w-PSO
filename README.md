@@ -85,6 +85,13 @@ Provides NCC, PSNR, and Hamming Distance for evaluation.
 - HD = 0.0  
 - NCC = 1.0  
 
+##### Running Tests
+To execute the test suite and verify the correctness of the implementation, navigate to the project root and run:
+```bash
+.venv/bin/python -m pytest tests/
+```
+This command will discover and run all tests located in the `tests/` directory. All tests should pass, indicating that the core watermarking, attack, and metric calculations are functioning as expected.
+
 ---
 
 ### 5. Improvements
