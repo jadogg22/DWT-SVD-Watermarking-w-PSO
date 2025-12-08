@@ -4,9 +4,7 @@ combination of the Discrete Wavelet Transform (DWT) and Singular Value Decomposi
 This hybrid approach leverages the strengths of both techniques to achieve high levels of
 imperceptibility and robustness against a wide range of attacks.
 
-The core idea is based on the paper by I. Cox, J. Kilian, F. T. Leighton, and T. Shamoon,
-"Secure spread spectrum watermarking for multimedia," which suggests that a watermark should
-be embedded in the perceptually significant components of an image for it to be robust.
+
 
 Key concepts used:
 - DWT (Discrete Wavelet Transform): The DWT decomposes an image into different frequency
@@ -14,6 +12,9 @@ Key concepts used:
   robust than in the spatial domain. This implementation specifically targets the HL and LH
   sub-bands, which represent horizontal and vertical details, as they offer a good
   trade-off between imperceptibility and robustness.
+    - I have added a rotation of the watermake when embedding in the LH band to
+      increase decorrelation between the two embedded copies of the watermark.
+
 - SVD (Singular Value Decomposition): SVD is a powerful matrix factorization technique.
   When applied to an image or a DWT sub-band, it produces singular values (S) that
   represent the image's intensity or "energy." These singular values are very stable,
@@ -75,15 +76,19 @@ def embed_watermark(host_img: np.ndarray, watermark_img: np.ndarray, alpha: floa
     # The core embedding formula: S_modified = S_original + alpha * S_watermark
     # This adds the watermark's 'energy' to the host's 'energy'.
     
-    # Embed in HL band
+    # Embed in HL band (standard embedding)
     min_len_HL = min(len(S_H_HL_orig), len(S_W))
     S_H_HL_prime = S_H_HL_orig.copy()
     S_H_HL_prime[:min_len_HL] += alpha * S_W[:min_len_HL]
 
-    # Embed in LH band
-    min_len_LH = min(len(S_H_LH_orig), len(S_W))
+    # Embed in LH band (with "rotated" watermark singular values)
+    # To de-correlate the two embedded copies of the watermark, we circularly
+    # shift the watermark's singular values before embedding them in the second band.
+    # This is an efficient way to implement the user's idea of "rotating" the watermark.
+    S_W_rot = np.roll(S_W, 1)
+    min_len_LH = min(len(S_H_LH_orig), len(S_W_rot))
     S_H_LH_prime = S_H_LH_orig.copy()
-    S_H_LH_prime[:min_len_LH] += alpha * S_W[:min_len_LH]
+    S_H_LH_prime[:min_len_LH] += alpha * S_W_rot[:min_len_LH]
 
     # 4. Reconstruct Watermarked Sub-bands using Inverse SVD
     # First, form a diagonal matrix from the modified singular values.
@@ -132,17 +137,6 @@ def extract_watermark(watermarked_img: np.ndarray, non_blind_keys: Dict[str, Any
     2. Applying SVD to the HL and LH sub-bands.
     3. Using the provided keys to reverse the embedding formula and extract the watermark's singular values.
     4. Reconstructing the watermark from both HL and LH bands and averaging them.
-
-    Args:
-        watermarked_img (np.ndarray): The image containing the watermark.
-        non_blind_keys (Dict[str, Any]): The dictionary of keys generated during the embedding process.
-        alpha (float): The watermark scaling factor used during embedding.
-        watermark_shape (tuple): The shape of the original watermark (height, width).
-        wavelet (str): The type of wavelet used for the DWT.
-        level (int): The level of DWT decomposition.
-
-    Returns:
-        np.ndarray: The extracted watermark image.
     """
     # Unpack the necessary keys for extraction.
     U_W = non_blind_keys['U_W']
@@ -188,6 +182,9 @@ def extract_watermark(watermarked_img: np.ndarray, non_blind_keys: Dict[str, Any
     else:
         S_W_extracted_LH = (S_H_LH_prime[:min_len_LH] - S_H_LH_orig[:min_len_LH]) / alpha
 
+    # "Un-rotate" the singular values from the LH band by performing an inverse circular shift.
+    S_W_extracted_LH = np.roll(S_W_extracted_LH, -1)
+
     # Reconstruct the second version of the watermark.
     S_W_diag_LH = np.zeros(watermark_shape)
     np.fill_diagonal(S_W_diag_LH, S_W_extracted_LH)
@@ -195,9 +192,8 @@ def extract_watermark(watermarked_img: np.ndarray, non_blind_keys: Dict[str, Any
     
     # --- Fusion (Averaging) ---
     # This is the "secret sauce" for robustness. By averaging the watermarks extracted
-    # from two different sub-bands, we can mitigate noise and corruption that might
-    # have affected one band more than the other. This simple fusion significantly
-    # improves the reliability of the extraction.
+    # from two different sub-bands (one of which was rotated), we can mitigate
+    # noise and corruption more effectively.
     final_watermark = (watermark_HL + watermark_LH) / 2.0
     
     return final_watermark

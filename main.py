@@ -121,7 +121,6 @@ def _evaluate_and_log_results(watermark_orig: np.ndarray, extracted_final: np.nd
         psnr=psnr_val,
         ncc=ncc_val,
         hd=hd_val,
-        ssim=0.0, # Placeholder (SSIM removed)
         alpha=best_alpha,
         image=image_filename_base
     )
@@ -305,13 +304,12 @@ def main() -> None:
 
     # --- GENERATE REPORT ---
     logger.info("--- Generating Visual Report ---")
+    logger.info("please run the 'generate_report.py'")
     
     # We want charts in a specific folder, not just the root output
     report_output_dir = os.path.join(output_dir, "vis")
     os.makedirs(report_output_dir, exist_ok=True)
     
-    # Pass the ROOT output directory so it can find the subfolders (attacked_images, etc)
-    #report_generator.run_reporting(paths['results_json'], output_dir)
 
 if __name__ == "__main__":
     main()

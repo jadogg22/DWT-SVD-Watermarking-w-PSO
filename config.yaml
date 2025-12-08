@@ -9,8 +9,8 @@ arnold:
   iterations: 5
 
 pso:
-  w1: 0.7  # Weight for imperceptibility (PSNR)
-  w2: 0.3  # Weight for robustness (1 - HD)
+  w1: 0.4  # Weight for imperceptibility (PSNR)
+  w2: 0.6  # Weight for robustness (1 - HD)
 
 # -- Image Parameters --
 images:
@@ -18,7 +18,7 @@ images:
 
 # -- File Paths --
 paths:
-  input_images: 'kodim*.png'
+  input_images: 'kodim*.png' # use all kodim images in the main folder
   watermark: 'usu_binary_40.png'
   output_dir: 'output'
   results_json: 'results.json'

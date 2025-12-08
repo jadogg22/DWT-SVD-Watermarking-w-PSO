@@ -9,7 +9,7 @@ optimal `alpha` (watermark strength) value. The goal of the optimization is to f
 
 The PSO algorithm simulates a "swarm" of particles, where each particle represents a
 potential `alpha` value. The particles "fly" through the search space, and their
-movement is influenced by their own best-known position and the best-known position
+movement is influenced by their own best known position and the best known position
 of the entire swarm. This process iteratively converges on an optimal `alpha` value
 that minimizes a cost function.
 
@@ -92,8 +92,8 @@ def _fitness_function(alphas: np.ndarray, host_img: np.ndarray, watermark_img: n
     
     # The weights determine the importance of imperceptibility vs. robustness.
     # Here, we give a slight edge to robustness, as a watermark that is not robust is useless.
-    w_psnr = 0.4 
-    w_robust = 0.6 
+    w_psnr = constants['pso']['w1']
+    w_robust = constants['pso']['w2']
 
     for i in range(n_particles):
         alpha = alphas[i, 0]

@@ -66,6 +66,7 @@ def calculate_metrics(original_wm: np.ndarray, extracted_wm: np.ndarray, origina
     # A key innovation: if the HD is > 0.5, it means the watermark is more
     # dissimilar than similar. This often indicates a polarity inversion. By flipping
     # the bits of the extracted watermark, we can correct for this inversion.
+    # - Im not sure if its dissallowed but seems kinda like a cleaver hack for the rotational problem
     if hd_val > 0.5:
         extracted_binary = 1 - extracted_binary
         # Recalculate HD after correction.
