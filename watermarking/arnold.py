@@ -1,77 +1,75 @@
 # watermarking/arnold.py
 import numpy as np
 
-# This script implements the Arnold Cat Map and its inverse transform.
-# The Arnold Cat Map is a chaotic mapping used here to scramble the watermark image.
-# This scrambling increases the security of the watermark by making it unrecognizable
-# if intercepted and more robust to certain attacks like cropping, as the
-# watermark's information is distributed across the entire image.
+# This script uses the Arnold Cat Map to scramble (and unscramble!) watermark images.
+# Think of it as mixing up the pixels like a deck of cards. This makes the watermark
+# super hard to recognize if someone tries to steal it, and helps it survive attacks
+# since its info is spread out everywhere.
+# Fun fact: it's a "chaotic map" – like a digital blender for images!
 # Reference: https://en.wikipedia.org/wiki/Arnold%27s_cat_map
 
 def arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     """
-    Applies the Arnold Cat Map to a square image to scramble its pixels using an efficient,
-    vectorized NumPy implementation.
+    Scrambles an image using the Arnold Cat Map. This version is super fast
+    because it uses clever NumPy tricks instead of slow loops.
 
-    The transformation is applied a specified number of times. If the input image
-    is not square, it is cropped to the largest possible square from the top-left.
+    We'll apply this scramble a set number of times. If your image isn't perfectly
+    square, we'll just use the biggest square part from the top-left corner.
 
     Args:
-        img (np.ndarray): The input image to be scrambled. It is expected to be a 2D numpy array.
-        iterations (int): The number of times to apply the Arnold transformation.
+        img (np.ndarray): The image you want to scramble (should be a 2D array).
+        iterations (int): How many times to mix up the image.
 
     Returns:
-        np.ndarray: The scrambled image as a 2D numpy array.
+        np.ndarray: Your scrambled image.
     """
     if img.shape[0] != img.shape[1]:
         N = min(img.shape)
         img = img[:N, :N]
     
     N = img.shape[0]
-    # Create a grid of coordinates (i, j) for the image.
+    # Set up a grid for all the pixel locations.
     i, j = np.meshgrid(np.arange(N), np.arange(N), indexing='ij')
 
     scrambled_img = img.copy()
     for _ in range(iterations):
-        # Apply the Arnold Cat Map transformation to the coordinates.
+        # Apply the Arnold Cat Map math to figure out new spots for all pixels.
         new_i = (i + j) % N
         new_j = (i + 2 * j) % N
-        # The new image is created by indexing the old image with the new coordinates.
-        # This is a vectorized operation that is much faster than nested loops.
+        # Move all the pixels to their new spots at once – way faster than one by one!
         scrambled_img = scrambled_img[new_i, new_j]
     
     return scrambled_img
 
 def inverse_arnold_transform(img: np.ndarray, iterations: int) -> np.ndarray:
     """
-    Applies the inverse Arnold Cat Map to a square image to unscramble it using an efficient,
-    vectorized NumPy implementation.
+    Unscrambles an image that was mixed up by the Arnold Cat Map. This is also
+    super fast thanks to NumPy!
 
-    The inverse transformation is applied a specified number of times, which must
-    match the number of iterations used for the forward transform.
+    You need to apply this the exact same number of times you scrambled it.
 
     Args:
-        img (np.ndarray): The scrambled input image. It is expected to be a 2D numpy array.
-        iterations (int): The number of times the inverse transformation is applied. This should
-                          match the number of iterations used in the forward transform.
+        img (np.ndarray): Your scrambled image (should be a 2D array).
+        iterations (int): How many times to undo the scramble. This *must* match
+                          the number of times it was scrambled!
 
     Returns:
-        np.ndarray: The original, unscrambled image as a 2D numpy array.
+        np.ndarray: Your original, unscrambled image.
     """
     if img.shape[0] != img.shape[1]:
         N = min(img.shape)
         img = img[:N, :N]
 
     N = img.shape[0]
-    # Create a grid of coordinates (i, j) for the image.
+    # Set up a grid for all the pixel locations.
     i, j = np.meshgrid(np.arange(N), np.arange(N), indexing='ij')
 
     unscrambled_img = img.copy()
     for _ in range(iterations):
-        # Apply the inverse Arnold Cat Map transformation to the coordinates.
+        # Apply the *inverse* Arnold Cat Map math to put pixels back in place.
         new_i = (2 * i - j) % N
         new_j = (-i + j) % N
-        # The new image is created by indexing the old image with the new coordinates.
+        # Move all the pixels to their original spots at once!
         unscrambled_img = unscrambled_img[new_i, new_j]
         
     return unscrambled_img
